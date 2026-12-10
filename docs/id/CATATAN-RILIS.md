@@ -2,7 +2,7 @@
 
 [English](../en/CHANGELOG.md) · [Kembali ke README](../../README.id.md)
 
-## Belum dirilis
+## 0.7.4 — Foto jersey ke kit dengan Nano Banana, simpan yang tidak gagal lagi, 2D yang sama dengan 3D
 
 - **Pengaturan: API key Nano Banana (Gemini API) milikmu sendiri.** *Edit → Pengaturan → Nano Banana (Gemini API)*
   menerima API key dari Google AI Studio. *Tes & simpan kunci* mengeceknya ke Google dan menampilkan model gambar yang

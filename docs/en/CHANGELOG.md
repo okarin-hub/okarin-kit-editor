@@ -2,7 +2,7 @@
 
 [Bahasa Indonesia](../id/CATATAN-RILIS.md) · [Back to README](../../README.md)
 
-## Unreleased
+## 0.7.4 — Jersey photo to kit with Nano Banana, saves that no longer fail, 2D that matches 3D
 
 - **Settings: your own Nano Banana (Gemini API) key.** *Edit → Settings → Nano Banana (Gemini API)* takes an API key
   from Google AI Studio. *Test & save key* checks it with Google and lists the image models it can use; the key is kept
