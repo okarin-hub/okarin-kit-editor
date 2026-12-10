@@ -2,6 +2,31 @@
 
 [English](../en/CHANGELOG.md) · [Kembali ke README](../../README.id.md)
 
+## Belum dirilis
+
+- **Pengaturan: geser layer di model 3D bisa dimatikan.** *Edit → Pengaturan → Preview 3D* punya *Geser layer
+  langsung di model 3D* (nyala secara bawaan). Kalau dimatikan, menyeret di model selalu memutar kamera, juga di atas
+  layer yang dipilih.
+- **Perbaikan: logo yang melewati tepi bagian tampil utuh di 2D.** Preview 3D dan export memotong logo ke bagian di
+  bawah titik tengahnya; kanvas 2D sekarang juga begitu (termasuk saat digeser), jadi yang terlihat sama dengan yang
+  masuk ke game.
+- **Perbaikan: kuas hapus pola tidak mengenai pola yang ditaruh di atas objek di 2D.** Di 3D dan export terhapus,
+  tetapi kanvas 2D masih menampilkannya; sekarang objeknya tampil tanpa pola itu di area yang disapu, seperti di 3D.
+- **Perbaikan: layer yang dicentang untuk bagian belakang (atau lengan, kaki celana, kaus kaki satunya) tidak muncul
+  di sana.** Satu layer adalah satu bentuk di satu tempat di tekstur, jadi mencentang bagian pasangannya hanya
+  menggambarnya di tempat yang memang terjangkau bentuk itu. Layer yang tidak menjangkau bagian pasangannya sekarang
+  ikut digambar di sana, diputar 180° dari depan ke belakang dan dicerminkan dari kiri ke kanan, seperti pola yang
+  disalin. Bagian lain tetap seperti sebelumnya (geser atau lebarkan layer agar menyilang ke sana).
+- **Perbaikan: efek blend, clip, dan kuas hapus di 2D saat digeser atau difokuskan.** Logo yang di-blend, di-clip,
+  atau dihapus sebagian hanya menampilkan efeknya saat diam: saat digeser, diputar, atau diubah ukurannya ia tampil
+  biasa sampai dilepas. Sekarang efeknya tetap tampil. Saat satu bagian difokuskan (bukan *Semua bagian*), logo dan
+  objek ber-blend di bagian itu sekarang juga tampil dengan efeknya, dan panduan *Template PES asli* tidak lagi
+  tertutup logo seperti itu.
+- **Perbaikan: menggeser layer di model 3D melompat di sambungan dan salah arah di bahu.** Gerakannya dibaca dari
+  titik tekstur di bawah pointer, yang setelah sambungan sudah milik potongan UV lain (lengan di sebelah badan).
+  Sekarang mengikuti gerakan pointer di layar, diubah lewat potongan tempat geser berjalan, jadi layer bergerak ke
+  arah pointer, tetap jalan melewati sambungan bahkan di luar model, tanpa lompatan.
+
 ## 0.7.3 — Mode blend, clipping, dan mask kuas hapus, seperti Photoshop
 
 - **Mode blend dan clipping untuk layer bentuk, pola, dan logo.** Pengaturan layer sekarang punya daftar *Mode blend* (Multiply,

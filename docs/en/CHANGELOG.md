@@ -2,6 +2,29 @@
 
 [Bahasa Indonesia](../id/CATATAN-RILIS.md) · [Back to README](../../README.md)
 
+## Unreleased
+
+- **Setting: drag layers on the 3D model on / off.** *Edit → Settings → 3D preview* has *Drag layers directly on the
+  3D model* (on by default). Turn it off and a drag on the model always turns the camera, also over the selected
+  layer.
+- **Fix: a logo over the edge of a part looked whole in 2D.** The 3D preview and the export cut a logo to the part
+  under its centre; the 2D canvas now does the same (also while it is dragged), so what you see is what the game
+  gets.
+- **Fix: the pattern eraser missed patterns placed above an object in 2D.** Erasing worked in 3D and the export but
+  the 2D canvas still showed those patterns; now the object shows without them where you brush, like in 3D.
+- **Fix: a layer ticked for the back (or the other sleeve, shorts leg or sock) did not show there.** A layer is one
+  shape at one place in the texture, so ticking the paired part only drew it where the shape already reached. A
+  layer that does not reach its paired part is now drawn there too, turned 180° from front to back and mirrored from
+  left to right, as copied patterns are. Other parts work as before (move or widen the layer to cross into them).
+- **Fix: blend, clip and eraser effects in 2D while moving or focusing.** A blended, clipped or erased logo kept its
+  effect only while still: dragging, turning or resizing it showed it plain until it was dropped. It now keeps the
+  effect the whole time. With one part focused (not *All parts*), blended logos and blended objects on that part now
+  show their effect too, and the *Original PES template* guide is no longer hidden under such a logo.
+- **Fix: dragging a layer on the 3D model jumped at seams and went the wrong way on the shoulders.** The move was
+  read from the texture point under the pointer, which belongs to another UV piece past a seam (the sleeve next to
+  the body). It now follows the pointer's own movement on the screen, turned through the piece the drag runs on, so
+  the layer goes where the pointer goes, keeps moving across a seam and even off the model, without jumps.
+
 ## 0.7.3 — Blend modes, clipping and an eraser mask, like Photoshop
 
 - **Blend mode and clipping for shape layers, patterns and logos.** A layer's settings now have a *Blend mode* list (Multiply, Screen,

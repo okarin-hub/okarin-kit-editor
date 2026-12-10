@@ -1257,7 +1257,7 @@ export const TemplatePanel: React.FC<TemplatePanelProps> = ({
             <div className="flex items-center gap-2">
               <span className="flex-1 min-w-0 flex items-center gap-1 text-[11px] text-slate-400">
                 Menempel di bagian
-                <InfoTip text="Bentuk yang sama digambar di semua bagian terpilih (dipotong mengikuti tiap bagian). Geser atau lebarkan layer agar menyilang ke bagian lain, misalnya strip melintasi depan, belakang, dan lengan." />
+                <InfoTip text="Bentuk yang sama digambar di semua bagian terpilih (dipotong mengikuti tiap bagian). Geser atau lebarkan layer agar menyilang ke bagian lain, misalnya strip melintasi depan, belakang, dan lengan. Pasangan bagian yang tidak terjangkau bentuknya (depan dan belakang, kiri dan kanan) mendapat salinannya otomatis, diputar atau dicerminkan." />
               </span>
               <div className="flex items-center gap-1">
                 <button

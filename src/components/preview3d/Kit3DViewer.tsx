@@ -245,7 +245,7 @@ export const Kit3DViewer: React.FC<Kit3DViewerProps> = ({
     // ---- Drag a template layer directly on the model: the UV under the pointer drives the layer ----
     const raycaster = new THREE.Raycaster();
     const ndc = new THREE.Vector2();
-    const uvAt = (clientX: number, clientY: number): { x: number; y: number } | null => {
+    const hitAt = (clientX: number, clientY: number): THREE.Intersection | null => {
       const group = kitMeshGroupRef.current;
       if (!group) return null;
       const rect = domElem.getBoundingClientRect();
@@ -256,20 +256,60 @@ export const Kit3DViewer: React.FC<Kit3DViewerProps> = ({
         if ((o as THREE.Mesh).isMesh && o.visible) meshes.push(o);
       });
       const hit = raycaster.intersectObjects(meshes, false)[0];
-      if (!hit || !hit.uv) return null;
-      return { x: hit.uv.x * 1024, y: hit.uv.y * 1024 };
+      return hit && hit.uv && hit.face ? hit : null;
+    };
+    const uvAt = (clientX: number, clientY: number): { x: number; y: number } | null => {
+      const hit = hitAt(clientX, clientY);
+      return hit ? { x: hit.uv!.x * 1024, y: hit.uv!.y * 1024 } : null;
+    };
+
+    /**
+     * The triangle a drag runs on, as it lies on the screen: turns a pointer movement (client px) into a texture
+     * movement (px), so the layer goes the way the pointer goes, also where the UV piece is turned (shoulders) and
+     * across a UV seam or off the model (the camera does not move during a drag). null for a triangle turned further
+     * from the camera than minFacing (|cos| of normal to view): seen nearly edge-on its screen shape skews the mapping.
+     */
+    type DragFrame = { a1: THREE.Vector2; a2: THREE.Vector2; du1: THREE.Vector2; du2: THREE.Vector2; det: number };
+    const frameOf = (hit: THREE.Intersection, minFacing = 0): DragFrame | null => {
+      const mesh = hit.object as THREE.Mesh;
+      const pos = mesh.geometry.getAttribute('position');
+      const uv = mesh.geometry.getAttribute('uv');
+      const f = hit.face!;
+      if (!pos || !uv) return null;
+      const rect = domElem.getBoundingClientRect();
+      const w = [f.a, f.b, f.c].map((i) => new THREE.Vector3(pos.getX(i), pos.getY(i), pos.getZ(i)).applyMatrix4(mesh.matrixWorld));
+      const normal = w[1].clone().sub(w[0]).cross(w[2].clone().sub(w[0])).normalize();
+      if (Math.abs(normal.dot(camera.position.clone().sub(w[0]).normalize())) < minFacing) return null;
+      const s = w.map((p) => {
+        const v = p.clone().project(camera);
+        return new THREE.Vector2(((v.x + 1) / 2) * rect.width, ((1 - v.y) / 2) * rect.height);
+      });
+      const t = [f.a, f.b, f.c].map((i) => new THREE.Vector2(uv.getX(i), uv.getY(i)).multiplyScalar(1024));
+      const a1 = s[1].clone().sub(s[0]);
+      const a2 = s[2].clone().sub(s[0]);
+      const det = a1.x * a2.y - a1.y * a2.x;
+      if (Math.abs(det) < 4) return null;
+      return { a1, a2, du1: t[1].clone().sub(t[0]), du2: t[2].clone().sub(t[0]), det };
+    };
+    /** Texture movement (px) of a pointer movement (client px) through the frame's triangle. */
+    const uvDelta = (fr: DragFrame, dx: number, dy: number): THREE.Vector2 => {
+      const s = (dx * fr.a2.y - dy * fr.a2.x) / fr.det;
+      const t = (fr.a1.x * dy - fr.a1.y * dx) / fr.det;
+      return fr.du1.clone().multiplyScalar(s).add(fr.du2.clone().multiplyScalar(t));
     };
 
     let zoneDragging = false;
-    let anchor: { x: number; y: number } | null = null;
+    // where the drag is: the pointer, its texture point and the triangle it runs on
+    let drag: { x: number; y: number; uv: THREE.Vector2; frame: DragFrame } | null = null;
 
     const onZonePointerDown = (e: PointerEvent) => {
       const target = zoneDragRef.current;
       if (!target || e.button !== 0) return;
-      const p = uvAt(e.clientX, e.clientY);
-      if (!p || !target.hit(p.x, p.y)) return;
+      const hit = hitAt(e.clientX, e.clientY);
+      const frame = hit && frameOf(hit);
+      if (!hit || !frame || !target.hit(hit.uv!.x * 1024, hit.uv!.y * 1024)) return;
       zoneDragging = true;
-      anchor = p;
+      drag = { x: e.clientX, y: e.clientY, uv: hit.uv!.clone().multiplyScalar(1024), frame };
       controls.enabled = false;
       domElem.style.cursor = 'grabbing';
       // keep OrbitControls and the vertical-pan handler from reacting to this press
@@ -279,16 +319,17 @@ export const Kit3DViewer: React.FC<Kit3DViewerProps> = ({
 
     const onZonePointerMove = (e: PointerEvent) => {
       const target = zoneDragRef.current;
-      if (zoneDragging && target && anchor) {
-        const p = uvAt(e.clientX, e.clientY);
-        if (!p) return;
-        const dx = p.x - anchor.x;
-        const dy = p.y - anchor.y;
-        // a jump of the UV position means the pointer crossed a UV seam: re-anchor without moving
-        if (Math.abs(dx) < 120 && Math.abs(dy) < 120) {
-          if (dx || dy) target.onMove(dx, dy);
-        }
-        anchor = p;
+      if (zoneDragging && target && drag) {
+        // one pointer step never carries the layer further than this (texture px), even where the cloth turns away
+        const d = uvDelta(drag.frame, e.clientX - drag.x, e.clientY - drag.y).clampLength(0, 64);
+        const uv = drag.uv.clone().add(d);
+        // the triangle under the pointer takes over while it continues the same UV piece (the surface bends);
+        // across a UV seam (the sleeve next to the body, the back next to the front) or off the model the last one
+        // is kept
+        const hit = hitAt(e.clientX, e.clientY);
+        const next = hit && hit.uv!.clone().multiplyScalar(1024).distanceTo(uv) < 64 ? frameOf(hit, 0.35) : null;
+        drag = { x: e.clientX, y: e.clientY, uv: next ? hit!.uv!.clone().multiplyScalar(1024) : uv, frame: next ?? drag.frame };
+        if (d.x || d.y) target.onMove(d.x, d.y);
         return;
       }
       if (target && e.buttons === 0) {
@@ -300,7 +341,7 @@ export const Kit3DViewer: React.FC<Kit3DViewerProps> = ({
     const onZonePointerUp = () => {
       if (!zoneDragging) return;
       zoneDragging = false;
-      anchor = null;
+      drag = null;
       controls.enabled = true;
       domElem.style.cursor = '';
     };

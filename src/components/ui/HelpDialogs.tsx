@@ -6,7 +6,7 @@ import { APP_VERSION, PROJECT_URL, UpdateResult, checkForUpdate } from '@/lib/up
 import { LANGUAGES, Lang } from '@/i18n/engine';
 import { useI18n } from '@/i18n/I18nProvider';
 import { InfoTip } from '@/components/ui/InfoTip';
-import { CanvasArea, getCanvasArea, getCanvasRulers, getUpdateExperimental, setCanvasArea, setCanvasRulers, setUpdateExperimental } from '@/utils/uiPrefs';
+import { CanvasArea, get3DDrag, getCanvasArea, getCanvasRulers, getUpdateExperimental, set3DDrag, setCanvasArea, setCanvasRulers, setUpdateExperimental } from '@/utils/uiPrefs';
 import { LayerEditorMode, useLayerEditorMode } from '@/hooks/useLayerEditorMode';
 
 export type HelpKind = 'docs' | 'shortcuts' | 'update' | 'credits' | 'about' | 'settings';
@@ -160,9 +160,11 @@ const SettingsBody: React.FC = () => {
   const [mode, setMode] = useLayerEditorMode();
   const [area, setArea] = useState<CanvasArea>('kit');
   const [rulers, setRulers] = useState(false);
+  const [drag3d, setDrag3d] = useState(true);
   useEffect(() => {
     setArea(getCanvasArea());
     setRulers(getCanvasRulers());
+    setDrag3d(get3DDrag());
   }, []);
   return (
     <>
@@ -217,6 +219,26 @@ const SettingsBody: React.FC = () => {
             className="accent-sky-500"
           />
           Tampilkan penggaris (px tekstur)
+        </label>
+      </section>
+      <section className="space-y-1.5 pt-2">
+        <h3 className="font-semibold text-slate-100">Preview 3D</h3>
+        <label className="flex items-start gap-2 text-slate-300 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={drag3d}
+            onChange={(e) => {
+              setDrag3d(e.target.checked);
+              set3DDrag(e.target.checked);
+            }}
+            className="accent-sky-500 mt-0.5"
+          />
+          <span>
+            <span className="block">Geser layer langsung di model 3D</span>
+            <span className="block mt-0.5 text-[11px] leading-snug text-slate-400">
+              Layer objek yang dipilih bisa digeser dengan menyeretnya di model. Matikan agar menyeret di model selalu memutar kamera.
+            </span>
+          </span>
         </label>
       </section>
     </>

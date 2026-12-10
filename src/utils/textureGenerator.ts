@@ -229,15 +229,8 @@ export function drawGraphicItems(
       ctx.scale(scaleRatio, scaleRatio);
     }
 
-    // Clip to the part's regions so graphics never bleed onto neighbouring pieces. The part is the one under
-    // the logo's centre: a logo dragged from the chest onto the shorts must follow it, not stay clipped to the chest.
-    const icx = item.x + item.width / 2;
-    const icy = item.y + item.height / 2;
-    const ownPart = shapeParts.map[item.partId];
-    const partDef =
-      ownPart && pointInPolygons(partPolygons(ownPart), icx, icy)
-        ? ownPart
-        : [...shapeParts.renderOrder].reverse().find((p) => pointInPolygons(partPolygons(p), icx, icy)) ?? ownPart;
+    // Clip to the part's regions so graphics never bleed onto neighbouring pieces
+    const partDef = logoPartAt(item.partId, item.x + item.width / 2, item.y + item.height / 2, shapeParts);
     if (partDef) {
       ctx.beginPath();
       tracePolygons(ctx, partPolygons(partDef));
@@ -319,6 +312,21 @@ export function drawGraphicItems(
     }
     ctx.restore();
   });
+}
+
+/**
+ * The part a logo is drawn in (clipped to): the one under its centre, its own part first. A logo dragged from the
+ * chest onto the shorts must follow it, not stay clipped to the chest.
+ */
+export function logoPartAt(
+  partId: KitPartId,
+  cx: number,
+  cy: number,
+  shapeParts: ReturnType<typeof partsForSleeveShape>
+): KitPartDefinition | undefined {
+  const own = shapeParts.map[partId];
+  if (own && pointInPolygons(partPolygons(own), cx, cy)) return own;
+  return [...shapeParts.renderOrder].reverse().find((p) => pointInPolygons(partPolygons(p), cx, cy)) ?? own;
 }
 
 /** The logo a clipped logo is clipped to: the nearest one under it (earlier in the list) that is not clipped itself. */

@@ -144,6 +144,25 @@ export function getCanvasRulers(): boolean {
   }
 }
 
+/** Dragging the selected layer directly on the 3D model (default on). */
+const DRAG3D_KEY = 'kit-3d-drag';
+export function get3DDrag(): boolean {
+  try {
+    return localStorage.getItem(DRAG3D_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+export function set3DDrag(on: boolean): void {
+  try {
+    localStorage.setItem(DRAG3D_KEY, on ? '1' : '0');
+  } catch {
+    /* ignore */
+  }
+  window.dispatchEvent(new Event(EVENT));
+}
+
 export function setCanvasRulers(on: boolean): void {
   try {
     localStorage.setItem(RULERS_KEY, on ? '1' : '0');

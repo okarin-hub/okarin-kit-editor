@@ -43,6 +43,7 @@ import { PES_2021_PARTS, PART_MAP, CANVAS_TEXTURE_SIZE, partsForSleeveShape } fr
 import { mergeZones } from '@/utils/layerMerge';
 import { bakeZone, moveZoneToPart, simplifyPath, zoneBox, zoneHitTest, zoneMatrix } from '@/utils/zoneGeometry';
 import { remapErase } from '@/utils/templateRenderer';
+import { get3DDrag, onPrefsChange } from '@/utils/uiPrefs';
 import DrawBar from '@/components/ui/DrawBar';
 import ImportPngModal from '@/components/ui/ImportPngModal';
 import KitConfigModal from '@/components/ui/KitConfigModal';
@@ -967,8 +968,15 @@ export default function Home() {
     return [...extraZoneIds.filter((id) => id !== selectedZoneId && exists.has(id)), selectedZoneId];
   }, [selectedZoneId, extraZoneIds, tplBundle.def.zones]);
 
+  // dragging the selected layer on the 3D model (Settings): off = a drag on the model always turns the camera
+  const [drag3d, setDrag3d] = useState(true);
+  useEffect(() => {
+    const read = () => setDrag3d(get3DDrag());
+    read();
+    return onPrefsChange(read);
+  }, []);
   const zoneDrag3D = (() => {
-    if (!selectedZoneId || selectedZoneIds.length > 1 || drawTool || brush.active || editPoints) return null;
+    if (!drag3d || !selectedZoneId || selectedZoneIds.length > 1 || drawTool || brush.active || editPoints) return null;
     const zone = tplBundle.def.zones.find((z) => z.id === selectedZoneId);
     if (!zone) return null;
     const zs = tplBundle.state.zones[zone.id] ?? { color: zone.defaultColor, visible: true };

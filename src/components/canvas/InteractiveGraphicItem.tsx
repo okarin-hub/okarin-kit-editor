@@ -13,7 +13,8 @@ interface InteractiveGraphicItemProps {
   isSelected: boolean;
   onSelect: () => void;
   onChange: (newAttrs: KitGraphicItem) => void;
-  /** The kit canvas draws this logo itself (blended / clipped): the node only takes clicks, and shows while moved. */
+  /** The kit canvas draws this logo itself (blended / clipped / erased) at the node's live place: the node only takes
+   *  clicks (a text shows itself while it is scaled: the canvas cannot follow its font size live). */
   ghost?: boolean;
 }
 
@@ -65,18 +66,16 @@ export const InteractiveGraphicItem: React.FC<InteractiveGraphicItemProps> = ({
         e.cancelBubble = true;
         lockStart(e);
         onSelect();
-        setMoving(true);
       }}
       onDragMove={lockAxis}
       onDragEnd={(e) => {
-        setMoving(false);
         onChange({
           ...item,
           x: Math.round(e.target.x() - item.width / 2),
           y: Math.round(e.target.y() - item.height / 2),
         });
       }}
-      onTransformStart={() => setMoving(true)}
+      onTransformStart={() => item.type === 'text' && setMoving(true)}
       onTransformEnd={() => {
         setMoving(false);
         const node = shapeRef.current;

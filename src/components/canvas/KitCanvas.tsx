@@ -18,7 +18,7 @@ import {
 import useImage from 'use-image';
 import { drawPatternLayersForPart, patternLayersForPart, patternsUnderLayers } from '@/utils/patternRenderer';
 import { preloadImage, subscribeAssets } from '@/utils/imageCache';
-import { drawGraphicItems, logoClipBase, logoMaskMatrix, renderKitCanvas } from '@/utils/textureGenerator';
+import { drawGraphicItems, logoClipBase, logoMaskMatrix, logoPartAt, renderKitCanvas } from '@/utils/textureGenerator';
 import { drawTemplateForPart, setLiveErase, SEAM_CURVE_TENSION } from '@/utils/templateRenderer';
 import { getCanvasArea, getCanvasRulers, onPrefsChange, zoomFactor } from '@/utils/uiPrefs';
 import { CanvasRulers } from '@/components/canvas/CanvasRulers';
@@ -193,8 +193,7 @@ export const KitCanvas: React.FC<KitCanvasProps> = ({
 }) => {
   // Part shapes for the chosen sleeve length
   const shapeParts = partsForSleeveShape(templateBundle?.state.sleeveShape);
-  // patterns placed above a template layer are drawn with the template layers (static layer), not here
-  // shortcut: in 2D the pattern eraser does not reach those raised patterns (3D / export do), upgrade if users erase them
+  // patterns placed above a template layer are drawn with the template layers (static / parts layer), not here
   const underPatterns = patternsUnderLayers(templateBundle?.state.patterns, templateBundle?.def.zones.map((z) => z.id) ?? []);
   // Imported finished design (replaces or overlays the generated parts)
   const [baseImg] = useImage(baseTexture?.src ?? '', 'anonymous');
@@ -205,15 +204,15 @@ export const KitCanvas: React.FC<KitCanvasProps> = ({
 
   // A blended or clipped logo must see the kit under it, which the 2D view keeps on other canvases: then the kit and
   // the logos up to the last such one are drawn as one picture by the 3D / export renderer, and those logos' own nodes
-  // only take the clicks. Not while one part is focused (the other parts are dimmed on the lower canvases only).
-  // A logo with an eraser mask, or the one the eraser brush is on, is drawn the same way.
+  // only take the clicks. While one part is focused that picture covers that part only (the other parts are dimmed
+  // on the lower canvases, their logos stay plain). A logo with an eraser mask, or the one the eraser brush is on, is
+  // drawn the same way.
   const eraseLogo = brush?.active && !isExportingClean && selectedGraphicId ? graphicItems.find((g) => g.id === selectedGraphicId) : undefined;
-  const logoMixUpTo =
-    viewState.activePartId === 'all'
-      ? graphicItems
-          .map((g, i) => g.visible !== false && (!!g.blend || !!g.erase || g === eraseLogo || (!!g.clip && !!logoClipBase(graphicItems, i))))
-          .lastIndexOf(true)
-      : -1;
+  const logoMixUpTo = graphicItems
+    .map((g, i) => g.visible !== false && (!!g.blend || !!g.erase || g === eraseLogo || (!!g.clip && !!logoClipBase(graphicItems, i))))
+    .lastIndexOf(true);
+  const focusPart = viewState.activePartId === 'all' ? undefined : shapeParts.map[viewState.activePartId];
+  const inFocus = (g: KitGraphicItem) => !focusPart || logoPartAt(g.partId, g.x + g.width / 2, g.y + g.height / 2, shapeParts) === focusPart;
   const graphicsLayerRef = useRef<Konva.Layer | null>(null);
   const logoMix = useRef<{ deps: unknown[]; canvas: HTMLCanvasElement | null } | null>(null);
 
@@ -319,6 +318,43 @@ export const KitCanvas: React.FC<KitCanvasProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [drawActive, drawTool, onDrawCancel, onDrawFinish, onDrawPts]);
   const maskCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  // patterns placed above a template layer of the base pass (true) or the top pass (false)
+  const raisedOn = (base: boolean) =>
+    (templateBundle?.state.patterns ?? []).some(
+      (l) => l.visible && !!l.above && templateBundle!.def.zones.some((z) => z.id === l.above && !!z.base === base)
+    );
+  const layerScratch = useRef<HTMLCanvasElement[]>([]);
+  /**
+   * Template layers drawn by `draw`, with the pattern eraser applied to the patterns raised above them: where the
+   * mask is painted the pass without those patterns shows, as in the 3D texture (the other patterns are erased on
+   * the pattern layer).
+   */
+  const withPatternEraser = (c: CanvasRenderingContext2D, raised: boolean, draw: (g: CanvasRenderingContext2D, withPatterns: boolean) => void) => {
+    const mask = maskCanvasRef.current;
+    if (!raised || !mask || !(patternMask || brushActive)) return draw(c, true);
+    const [a, b] = [0, 1].map((i) => {
+      const cv = (layerScratch.current[i] ??= document.createElement('canvas'));
+      cv.width = c.canvas.width; // (also clears it)
+      cv.height = c.canvas.height;
+      const g = cv.getContext('2d')!;
+      g.setTransform(c.getTransform());
+      return g;
+    });
+    draw(a, true);
+    draw(b, false);
+    a.globalCompositeOperation = 'destination-out';
+    a.drawImage(mask, 0, 0, CANVAS_TEXTURE_SIZE, CANVAS_TEXTURE_SIZE);
+    b.globalCompositeOperation = 'destination-in';
+    b.drawImage(mask, 0, 0, CANVAS_TEXTURE_SIZE, CANVAS_TEXTURE_SIZE);
+    // the two halves add up exactly (no seam along a soft mask edge)
+    a.setTransform(1, 0, 0, 1, 0, 0);
+    a.globalCompositeOperation = 'lighter';
+    a.drawImage(b.canvas, 0, 0);
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.drawImage(a.canvas, 0, 0);
+    c.restore();
+  };
   const patternLayerRef = useRef<Konva.Layer | null>(null);
   const cursorRef = useRef<Konva.Circle | null>(null);
   const lastCommittedMask = useRef<string | null>(null);
@@ -390,6 +426,7 @@ export const KitCanvas: React.FC<KitCanvasProps> = ({
     ctx.restore();
     if (logo) graphicsLayerRef.current?.batchDraw();
     else if (zoneEraseRef.current) staticLayerRef.current?.batchDraw();
+    else if (raisedOn(true) || raisedOn(false)) stageRef.current?.batchDraw();
     else patternLayerRef.current?.batchDraw();
   };
 
@@ -934,7 +971,9 @@ export const KitCanvas: React.FC<KitCanvasProps> = ({
                         <Shape
                           listening={false}
                           sceneFunc={(context) =>
-                            drawTemplateForPart((context as any)._context as CanvasRenderingContext2D, part, templateBundle.def, templateBundle.state, config.color, 'base')
+                            withPatternEraser((context as any)._context as CanvasRenderingContext2D, raisedOn(true), (g, wp) =>
+                              drawTemplateForPart(g, part, templateBundle.def, templateBundle.state, config.color, 'base', wp)
+                            )
                           }
                         />
                       )}
@@ -1015,24 +1054,31 @@ export const KitCanvas: React.FC<KitCanvasProps> = ({
                 const c = (context as any)._context as CanvasRenderingContext2D;
                 // A blended layer (multiply…) must see the colours and patterns under it, which the 2D view keeps on
                 // other canvases: then draw the whole kit up to the template here, exactly like the 3D texture (the
-                // fabric and an overlaid design still come after, from this layer). Not while one part is focused:
-                // the other parts are dimmed on the lower canvases only.
+                // fabric and an overlaid design still come after, from this layer). While one part is focused only on
+                // that part: the other parts are dimmed on the lower canvases, so they keep the plain drawing.
                 const blended =
                   templateBundle.def.zones.some((z) => z.blend && !z.base && !z.clipTo && templateBundle.state.zones[z.id]?.visible) ||
                   (templateBundle.state.patterns ?? []).some((l) => l.blend && l.visible);
-                if (blended && viewState.activePartId === 'all') {
-                  const replace = baseTexture?.mode === 'replace' ? baseTexture : null;
-                  const kit = renderKitCanvas(partsConfig, [], undefined, false, CANVAS_TEXTURE_SIZE, undefined, replace, patternMask, templateBundle);
-                  if (kit) {
-                    c.drawImage(kit, 0, 0, CANVAS_TEXTURE_SIZE, CANVAS_TEXTURE_SIZE);
-                    return;
-                  }
+                const kit = blended
+                  ? renderKitCanvas(partsConfig, [], undefined, false, CANVAS_TEXTURE_SIZE, undefined, baseTexture?.mode === 'replace' ? baseTexture : null, patternMask, templateBundle)
+                  : null;
+                if (kit && !focusPart) return c.drawImage(kit, 0, 0, CANVAS_TEXTURE_SIZE, CANVAS_TEXTURE_SIZE);
+                if (kit && focusPart) {
+                  c.save();
+                  c.beginPath();
+                  tracePolygons(c, partPolygons(focusPart));
+                  c.clip();
+                  c.drawImage(kit, 0, 0, CANVAS_TEXTURE_SIZE, CANVAS_TEXTURE_SIZE);
+                  c.restore();
                 }
-                shapeParts.renderOrder.forEach((part) => {
-                  const cfg = partsConfig[part.id];
-                  if (!cfg || !cfg.visible) return;
-                  drawTemplateForPart(c, part, templateBundle.def, templateBundle.state, cfg.color, 'top');
-                });
+                withPatternEraser(c, raisedOn(false), (g, wp) =>
+                  shapeParts.renderOrder.forEach((part) => {
+                    if (kit && part === focusPart) return;
+                    const cfg = partsConfig[part.id];
+                    if (!cfg || !cfg.visible) return;
+                    drawTemplateForPart(g, part, templateBundle.def, templateBundle.state, cfg.color, 'top', wp);
+                  })
+                );
               }}
             />
           </Group>
@@ -1103,23 +1149,52 @@ export const KitCanvas: React.FC<KitCanvasProps> = ({
                     deps,
                     canvas: renderKitCanvas(partsConfig, [], undefined, false, CANVAS_TEXTURE_SIZE, fabricConfig, baseTexture, patternMask, templateBundle),
                   };
+                c.save();
+                if (focusPart) {
+                  c.beginPath();
+                  tracePolygons(c, partPolygons(focusPart));
+                  c.clip();
+                }
                 if (logoMix.current.canvas) c.drawImage(logoMix.current.canvas, 0, 0, CANVAS_TEXTURE_SIZE, CANVAS_TEXTURE_SIZE);
-                drawGraphicItems(c, graphicItems.slice(0, logoMixUpTo + 1), CANVAS_TEXTURE_SIZE, shapeParts);
+                // the original PES template guide sits over the kit and under the logos (it is on the layer below)
+                if (viewState.showOriginalTemplate && templateImg) {
+                  c.globalAlpha = viewState.templateOpacity;
+                  c.drawImage(templateImg, 0, 0, CANVAS_TEXTURE_SIZE, CANVAS_TEXTURE_SIZE);
+                  c.globalAlpha = 1;
+                }
+                // logos at their nodes' live place, so a dragged / turned / scaled logo keeps its blend, clip and mask
+                const live = graphicItems.slice(0, logoMixUpTo + 1).map((g) => {
+                  const n = graphicsLayerRef.current?.findOne('#' + g.id);
+                  if (!n) return g;
+                  const [w, h] = g.type === 'image' ? [g.width * Math.abs(n.scaleX()), g.height * Math.abs(n.scaleY())] : [g.width, g.height];
+                  return { ...g, x: n.x() - w / 2, y: n.y() - h / 2, width: w, height: h, rotation: n.rotation() };
+                });
+                drawGraphicItems(c, live, CANVAS_TEXTURE_SIZE, shapeParts);
+                c.restore();
               }}
             />
           )}
           {graphicItems
-            .map((item, i) => ({ item, ghost: i <= logoMixUpTo }))
+            .map((item, i) => ({ item, ghost: i <= logoMixUpTo && inFocus(item) }))
             .filter(({ item }) => item.visible !== false)
             .map(({ item, ghost }) => (
-              <InteractiveGraphicItem
+              // clipped to the part under the logo's centre, like the 3D texture and the export (followed while dragged)
+              <Group
                 key={item.id}
-                ghost={ghost}
-                item={item}
-                isSelected={selectedGraphicId === item.id}
-                onSelect={() => onSelectGraphic(item.id)}
-                onChange={onUpdateGraphic}
-              />
+                clipFunc={(ctx) => {
+                  const n = graphicsLayerRef.current?.findOne('#' + item.id);
+                  const part = logoPartAt(item.partId, n ? n.x() : item.x + item.width / 2, n ? n.y() : item.y + item.height / 2, shapeParts);
+                  if (part) tracePolygons(ctx, partPolygons(part));
+                }}
+              >
+                <InteractiveGraphicItem
+                  ghost={ghost}
+                  item={item}
+                  isSelected={selectedGraphicId === item.id}
+                  onSelect={() => onSelectGraphic(item.id)}
+                  onChange={onUpdateGraphic}
+                />
+              </Group>
             ))}
 
           {/* Player markings (name & number preview) share this layer: Konva warns above 5 layers */}

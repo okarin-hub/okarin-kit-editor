@@ -24,7 +24,7 @@ function zoneGradient(g: CanvasRenderingContext2D, zone: KitZoneDef, zs: Templat
   grad.addColorStop(1, gr.color2 ?? `${zs.color.slice(0, 7)}00`);
   return grad;
 }
-import { PES_2021_PARTS } from '@/constants/pes2021Parts';
+import { PES_2021_PARTS, PART_COUNTERPART, PART_MAP } from '@/constants/pes2021Parts';
 
 /**
  * "Follow the shoulder": the short sleeve piece with its shoulder yoke (player's right sleeve, texture left) runs from
@@ -375,6 +375,33 @@ export function eraseMaskOf(zoneId: string, erase: string | undefined): CanvasIm
   return img && img.complete && img.naturalWidth > 0 ? img : null;
 }
 
+/**
+ * A layer also ticked for the counterpart of its main part that its shape does not reach (a front panel ticked for the
+ * back too): the matrix that carries it there, turned like a copied pattern (front <-> back 180 deg, left <-> right
+ * mirrored). null when the shape already lies on the part (a PSD layer spanning several parts) or the part is not
+ * the counterpart.
+ * shortcut: only counterparts are carried (their orientation is known); the sleeves / shorts lie turned in the UV, so
+ * carrying a shirt layer onto them needs that turn measured first.
+ */
+export function partCarry(zone: KitZoneDef, zs: TemplateState['zones'][string], part: KitPartDefinition): DOMMatrix | null {
+  const cp = PART_COUNTERPART[zone.part];
+  if (cp?.id !== part.id) return null;
+  const b = zoneBox(zone);
+  const m = zoneMatrix(zone, zs);
+  const pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => m.transformPoint(new DOMPoint(b.cx + (sx * b.w) / 2, b.cy + (sy * b.h) / 2)));
+  const [x0, x1] = [Math.min(...pts.map((p) => p.x)), Math.max(...pts.map((p) => p.x))];
+  const [y0, y1] = [Math.min(...pts.map((p) => p.y)), Math.max(...pts.map((p) => p.y))];
+  if (part.regions.some((r) => x0 < r.x + r.width && x1 > r.x && y0 < r.y + r.height && y1 > r.y)) return null;
+  const from = PART_MAP[zone.part].bounds;
+  const to = part.bounds;
+  const s = Math.min(to.width / from.width, to.height / from.height);
+  return new DOMMatrix()
+    .translate(to.x + to.width / 2, to.y + to.height / 2)
+    .scale(-1, cp.mode === 'rotate180' ? -1 : 1)
+    .scale(s)
+    .translate(-(from.x + from.width / 2), -(from.y + from.height / 2));
+}
+
 export function drawTemplateForPart(
   ctx: CanvasRenderingContext2D,
   part: KitPartDefinition,
@@ -505,7 +532,13 @@ export function drawTemplateForPart(
   // in layer order; a pattern placed above a layer comes right after it (even where that layer is not on this part)
   const drawn = new Set(zones.map((z) => z.id));
   template.zones.forEach((zone) => {
-    if (drawn.has(zone.id)) drawZone(zone);
+    const carry = drawn.has(zone.id) ? partCarry(zone, state.zones[zone.id], part) : null;
+    if (carry) {
+      ctx.save();
+      ctx.transform(carry.a, carry.b, carry.c, carry.d, carry.e, carry.f);
+      drawZone(zone);
+      ctx.restore();
+    } else if (drawn.has(zone.id)) drawZone(zone);
     (patternsAbove.get(zone.id) ?? []).forEach((l) => {
       // (a layer clipped itself is drawn inside its base, so the pattern's clip is ignored there, as the panel shows)
       if (!l.clip || (zone.clipTo && byId.has(zone.clipTo))) return drawPatternLayersForPart(ctx, part, [l]);

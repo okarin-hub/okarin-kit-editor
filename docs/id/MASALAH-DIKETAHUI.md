@@ -19,7 +19,7 @@ salah satunya sangat disambut (lihat [Berkontribusi](KONTRIBUSI.md)).
 |---|---|---|---|
 | 1 | P2 | **Pemetaan bagian masih tebakan.** Bagian layer ditebak dari persentase piksel di tiap area; layer yang melintasi banyak area sering ditempel ke bagian yang salah. Setelah konversi, klik sebuah layer di laporan untuk mengubah bagiannya (langsung disimpan). | Tampilkan tebakan di pratinjau sebelum menyimpan. |
 | 2 | P3 | **PSD template resmi berisi banyak layer yang hanya membantu desainer** (mesh, bayangan, jahitan titik-titik, panduan, mask, latar). Sekarang tidak dicentang secara bawaan (115 layer jadi 19 di PSD resmi 2019, dengan label alasannya); tombol *Semua* tetap memilihnya. Filter memakai nama (Inggris dan Jepang) dan ukuran, jadi nama yang tidak biasa bisa lolos atau layer berguna bisa ikut berlabel. | Pratinjau tiap layer. |
-| 3 | P2 | **Sebagian efek PSD masih tidak terbawa:** layer style (drop / inner shadow, stroke, glow, bevel, overlay warna / pola), layer adjustment, dan layer isi gradasi / pola; layer teks tanpa piksel dilewati (rasterize dulu). Blend mode, clipping mask, layer mask dan vector mask, shape layer, serta opacity / mask grup sudah dibaca. Layer yang di-clip hanya berbaur dengan layer dasarnya, dan selama satu bagian difokuskan di tampilan 2D, layer ber-blend hanya berbaur dengan layer template (3D dan export tetap tepat). | Layer style (stroke dan drop shadow dulu). |
+| 3 | P2 | **Sebagian efek PSD masih tidak terbawa:** layer style (drop / inner shadow, stroke, glow, bevel, overlay warna / pola), layer adjustment, dan layer isi gradasi / pola; layer teks tanpa piksel dilewati (rasterize dulu). Blend mode, clipping mask, layer mask dan vector mask, shape layer, serta opacity / mask grup sudah dibaca. Layer yang di-clip hanya berbaur dengan layer dasarnya. | Layer style (stroke dan drop shadow dulu). |
 | 4 | P3 | Konversi PSD besar butuh waktu (115 layer ≈ 20 detik di browser uji) dan berjalan di main thread. Tiap layer kini hanya diproses di dalam kotaknya sendiri dan mask diunggah 4 sekaligus. | Web Worker. |
 | 6 | P2 | Zona mask tidak bisa diedit titik demi titik atau diberi bentuk tepi. | "Ubah mask jadi poligon". |
 | 8 | P2 | Pemisahan PNG per warna sudah lebih baik tetapi tetap perkiraan: tepi anti-alias dan warna noise diserap ke wilayah di sekitarnya, namun gradasi dan desain berbayang masih pecah menjadi beberapa warna, dan maksimal 80 zona. Sebuah zona warna ikut ke setiap bagian yang memuat beberapa puluh pikselnya, jadi daftar bagiannya bisa lebih banyak dari dugaan. | Penghalusan tepi per zona. (Bagian tiap warna sekarang tampil sebelum disimpan.) |
@@ -31,8 +31,8 @@ salah satunya sangat disambut (lihat [Berkontribusi](KONTRIBUSI.md)).
 | # | Pri | Masalah |
 |---|---|---|
 | 11 | P2 | Zona template bawaan dikalibrasi dari UV model. Zona celana kini memakai koordinat game (hem di x 0 / 1024); zona bahu dan lengan panjang belum dicek di game. |
-| 12 | P2 | Satu layer = satu bentuk di semua bagian terpilih. Bagian punya posisi UV berbeda, jadi layer yang menempel ke banyak bagian bisa hanya mengenai sebagian. |
-| 13 | P2 | Menggeser layer di model 3D bisa melompat di sambungan UV, dan arah geser tidak persis arah mouse di bahu. |
+| 12 | P2 | Satu layer = satu bentuk di semua bagian terpilih. Bagian punya posisi UV berbeda, jadi layer yang menempel ke banyak bagian bisa hanya mengenai sebagian. Bagian pasangan (depan / belakang, kiri / kanan) sekarang mendapat salinan yang diputar atau dicerminkan; layer baju yang dicentang untuk lengan belum dibawa ke sana (lengan tersimpan miring di tekstur). |
+| 13 | P3 | Menggeser layer di model 3D mengikuti pointer di potongan tempat geser dimulai; melewati sambungan UV atau keluar dari model, arahnya mengikuti potongan terakhir, jadi di dekat sisi badan bisa sedikit melenceng dari pointer. |
 | 15 | P3 | Jahitan layer hanya mengikuti tepi persegi / poligon; layer mask tidak dijahit. Opsi per garis jahit (warna, tebal, sembunyi) belum ada. |
 | 16 | P3 | Edit titik melebur transformasi dan bentuk sisi ke dalam poligon. |
 
@@ -65,7 +65,6 @@ salah satunya sangat disambut (lihat [Berkontribusi](KONTRIBUSI.md)).
 
 | # | Pri | Masalah |
 |---|---|---|
-| 28 | P3 | Canvas 2D menampilkan logo utuh, tetapi preview 3D dan export memotongnya ke bagian yang ada di bawah titik tengahnya. Logo yang melintasi dua bagian hanya tampil potongan di dalam bagian itu di 3D. |
 | 29 | P3 | Logo yang kamu seret ke celana atau lengan tetap memakai rotasinya. Bagian itu disimpan miring di tekstur, jadi atur rotasi ke 90° / -90° (tombol *Ratakan Otomatis* dan logo baru melakukannya sendiri). |
 | 30 | P3 | Posisi anchor logo dan lengan berasal dari model CometKIT, bukan dari game. Di game hem baju bisa menutupi celana dengan cara berbeda, jadi periksa kit yang sudah jadi di PES. |
 | 31 | P3 | Pola dan tekstur kain dari pustaka disimpan di proyek lewat path file (logo ditanam di proyek). Kalau filenya dihapus dari `library`, layernya kosong setelah dimuat ulang. |
@@ -106,4 +105,4 @@ salah satunya sangat disambut (lihat [Berkontribusi](KONTRIBUSI.md)).
 
 | # | Pri | Masalah |
 |---|---|---|
-| 54 | P3 | **Mode blend, clipping, dan kuas hapus logo di tampilan 2D:** selama logo seperti itu digeser atau diubah ukurannya, ia tampil biasa sampai dilepas; selama satu bagian difokuskan (bukan *Semua bagian*) tampilan 2D menampilkan logo tanpa efek ini; overlay *template PES asli* tertutup kit selama salah satunya ada di kit. 3D dan export selalu tepat. Logo di-clip ke logo tepat di atasnya di daftar *Di kit*; tombol ↑ / ↓ memindah targetnya, bukan melepas clip-nya. Tiap logo yang dihapus sebagian menyimpan mask 1024 px di project. |
+| 54 | P3 | **Mode blend, clipping, dan kuas hapus logo di tampilan 2D:** teks dengan salah satunya tampil biasa selama diubah ukurannya, sampai dilepas; selama satu bagian difokuskan (bukan *Semua bagian*) logo di bagian yang diredupkan tampil tanpa efek ini. 3D dan export selalu tepat. Logo di-clip ke logo tepat di atasnya di daftar *Di kit*; tombol ↑ / ↓ memindah targetnya, bukan melepas clip-nya. Tiap logo yang dihapus sebagian menyimpan mask 1024 px di project. |

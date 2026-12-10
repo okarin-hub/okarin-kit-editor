@@ -19,7 +19,7 @@ welcome (see [Contributing](CONTRIBUTING.md)).
 |---|---|---|---|
 | 1 | P2 | **Part mapping is still a guess.** The part of a layer is guessed from the share of pixels in each area; layers that cross several areas are often attached to the wrong part. After converting, click a layer in the report to change its parts (saved at once). | Show the guess in a preview before saving. |
 | 2 | P3 | **Official template PSDs hold many layers that only help the artist** (mesh, shadows, dotted stitch, guides, masks, background). They are now left unchecked by default (115 layers become 19 in the official 2019 PSD, tagged with the reason); *All* still selects them. The filter is by name (English and Japanese) and size, so an unusual name can slip through or a useful layer be tagged. | A preview of each layer. |
-| 3 | P2 | **Some PSD effects are still not carried over:** layer styles (drop / inner shadow, stroke, glow, bevel, colour / pattern overlay), adjustment layers and gradient / pattern fill layers; a text layer without pixels is skipped (rasterize it). Blend modes, clipping masks, layer and vector masks, shape layers and group opacity / masks are read. A clipped layer blends with its base layer only, and while one part is focused in the 2D view a blended layer blends only with the template layers (3D and the export are exact). | Layer styles (stroke and drop shadow first). |
+| 3 | P2 | **Some PSD effects are still not carried over:** layer styles (drop / inner shadow, stroke, glow, bevel, colour / pattern overlay), adjustment layers and gradient / pattern fill layers; a text layer without pixels is skipped (rasterize it). Blend modes, clipping masks, layer and vector masks, shape layers and group opacity / masks are read. A clipped layer blends with its base layer only. | Layer styles (stroke and drop shadow first). |
 | 4 | P3 | Converting a large PSD takes a while (115 layers ≈ 20 s in the test browser) and runs on the main thread. Each layer is now processed only inside its own box and masks are uploaded 4 at a time. | Web Worker. |
 | 6 | P2 | Mask zones cannot be edited point by point or get edge shapes. | "Convert mask to polygon". |
 | 8 | P2 | PNG split-by-colour is better but still an approximation: anti-aliased edges and noise colours are absorbed into the neighbouring region, but gradients and shaded designs still break into several colours, and there is a maximum of 80 zones. A colour zone joins every part that holds a few dozen of its pixels, so it can list more parts than you expect. | Edge smoothing per zone. (The parts of each colour are now shown before saving.) |
@@ -31,8 +31,8 @@ welcome (see [Contributing](CONTRIBUTING.md)).
 | # | Pri | Issue |
 |---|---|---|
 | 11 | P2 | Built-in template zones were calibrated from the model UV. The shorts zones now use the game's coordinates (hem at x 0 / 1024); the shoulder and long-sleeve zones have not been checked in the game yet. |
-| 12 | P2 | One layer = one shape on all selected parts. Parts sit at different UV positions, so a layer attached to many parts may only cover some of them. |
-| 13 | P2 | Dragging a layer on the 3D model can jump over UV seams, and the drag direction is not exactly the mouse direction on shoulders. |
+| 12 | P2 | One layer = one shape on all selected parts. Parts sit at different UV positions, so a layer attached to many parts may only cover some of them. A paired part (front / back, left / right) is now covered by a turned or mirrored copy; a shirt layer ticked for the sleeves is not carried there yet (the sleeves lie turned in the texture). |
+| 13 | P3 | Dragging a layer on the 3D model follows the pointer on the piece it starts on; past a UV seam or off the model it keeps the direction of the last piece, so near the body's sides it can drift a little from the pointer. |
 | 15 | P3 | Layer stitching follows only rectangle / polygon edges; mask layers are not stitched. Per-seam options (colour, thickness, hide) are missing. |
 | 16 | P3 | Editing points bakes the transform and edge shape into the polygon. |
 
@@ -65,7 +65,6 @@ welcome (see [Contributing](CONTRIBUTING.md)).
 
 | # | Pri | Issue |
 |---|---|---|
-| 28 | P3 | The 2D canvas shows a logo whole, but the 3D preview and the export clip it to the part under its centre. A logo that straddles two parts shows only the piece inside that part in 3D. |
 | 29 | P3 | A logo you drag onto the shorts or a sleeve keeps its rotation. Those parts are stored sideways in the texture, so set the rotation to 90° / -90° (the *Auto Align* buttons and new logos do it for you). |
 | 30 | P3 | The logo and sleeve anchors come from the CometKIT model, not from the game. In the game the shirt may cover the shorts differently, so check a finished kit in PES. |
 | 31 | P3 | Patterns and fabric textures from the library are stored in the project by file path (logos are embedded). If the file is removed from `library`, the layer is empty after a reload. |
@@ -106,4 +105,4 @@ welcome (see [Contributing](CONTRIBUTING.md)).
 
 | # | Pri | Issue |
 |---|---|---|
-| 54 | P3 | **Logo blend mode, clipping and eraser in the 2D view:** while such a logo is dragged or resized it shows plain until it is dropped; while one part is focused (not *All parts*) the 2D view shows logos without these effects; the *original PES template* overlay is hidden under the kit while one of them is on the kit. 3D and the export are always exact. A logo clips to the logo listed right above it in *On the kit*; the ↑ / ↓ buttons change that target instead of unclipping it. Each erased logo keeps a 1024 px mask in the project. |
+| 54 | P3 | **Logo blend mode, clipping and eraser in the 2D view:** a text with one of them shows plain while it is scaled, until it is dropped; while one part is focused (not *All parts*) the logos on the dimmed parts show without these effects. 3D and the export are always exact. A logo clips to the logo listed right above it in *On the kit*; the ↑ / ↓ buttons change that target instead of unclipping it. Each erased logo keeps a 1024 px mask in the project. |
