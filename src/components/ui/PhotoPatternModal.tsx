@@ -1,12 +1,14 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { X, Shirt, ImagePlus, Trash2 } from 'lucide-react';
+import { X, Shirt, ImagePlus, Trash2, Sparkles } from 'lucide-react';
 import { InfoTip } from '@/components/ui/InfoTip';
 import { PhotoRect, PhotoMark, guessAreas } from '@/utils/photoPattern';
 import { KIT_MARKS, KIT_MARK_LINES, KitMarks, KitMarkId, guessKitMarks, projectKit } from '@/utils/photoKit';
 import type { PhotoPatternRequest, PhotoPatternReply } from '@/workers/photoPattern.worker';
 import type { RecognisedPattern } from '@/utils/patternRecognise';
+import { aiModels, aiPrompt, downloadLayoutGuide, generateAiKit, toKitTexture } from '@/utils/aiKit';
+import { getGeminiKey } from '@/utils/uiPrefs';
 
 interface Shot {
   image: HTMLImageElement;
@@ -174,8 +176,11 @@ const ShotView: React.FC<{
 
 /** Pattern of a jersey photo (front, optional back) as a flat kit texture; logos are left out. */
 export const PhotoPatternModal: React.FC<PhotoPatternModalProps> = ({ isOpen, onClose, onDone, onApplyPattern, onUseAsDesign, onUseAsGuide }) => {
-  // kit = the photo projected onto the shirt as it is (print, gradients, logos); pattern = the pattern recognised and redrawn flat
-  const [method, setMethod] = useState<'kit' | 'pattern'>('kit');
+  // kit = the photo projected onto the shirt as it is (print, gradients, logos); pattern = the pattern recognised and redrawn
+  // flat; ai = a Nano Banana model (the user's Gemini API key) paints the PES texture from the photos and a prompt
+  const [method, setMethod] = useState<'kit' | 'pattern' | 'ai'>('kit');
+  const [ai, setAi] = useState<{ models?: { id: string; name: string }[]; model?: string; prompt: string; busy?: boolean; image?: string; note?: string }>({ prompt: '' });
+  const aiFileInput = useRef<HTMLInputElement | null>(null);
   const [kitResult, setKitResult] = useState<{ texture: HTMLCanvasElement; colour: string } | null>(null);
   // "Ratakan cahaya": how much of the photo's lighting is evened out (%)
   const [light, setLight] = useState(50);
@@ -266,8 +271,81 @@ export const PhotoPatternModal: React.FC<PhotoPatternModalProps> = ({ isOpen, on
   // marks belong to one photo
   useEffect(() => setMarks([]), [front?.image]);
 
+  // AI: the image models the saved key can use, read when the AI way is picked (again on each opening: the key may
+  // have been entered in the settings meanwhile)
+  useEffect(() => {
+    if (isOpen) setAi((a) => ({ ...a, models: undefined }));
+  }, [isOpen]);
+  useEffect(() => {
+    if (!isOpen || method !== 'ai' || ai.models) return;
+    // no key: the free way through the Gemini app still works, the API part just stays off
+    if (!getGeminiKey()) return setAi((a) => ({ ...a, models: [] }));
+    aiModels()
+      .then((models) => setAi((a) => ({ ...a, models, model: a.model ?? models[0]?.id })))
+      .catch((e) => {
+        setAi((a) => ({ ...a, models: [] }));
+        setStatus((e as Error).message);
+      });
+  }, [isOpen, method, ai.models]);
+  // the free way: the Gemini app (the user's own subscription) in the browser, the result pasted back here
+  const openGemini = async () => {
+    let copied = true;
+    try {
+      await navigator.clipboard.writeText(aiPrompt(ai.prompt));
+    } catch {
+      copied = false;
+    }
+    downloadLayoutGuide();
+    window.open('https://gemini.google.com/app', '_blank', 'noopener');
+    setAi((a) => ({
+      ...a,
+      note: copied
+        ? 'Prompt tersalin dan panduan layout tersimpan di Downloads. Di Gemini: tempel prompt (Ctrl+V), lampirkan foto jersey dan panduan layout, lalu kirim. Salin gambar hasilnya, lalu tekan Ctrl+V di sini.'
+        : 'Panduan layout tersimpan di Downloads, tapi prompt gagal disalin: salin dengan tombol Salin prompt.',
+    }));
+  };
+  // a result from the Gemini app: pasted, dropped or picked as a file
+  const takeAiResult = async (file: Blob | null | undefined) => {
+    if (!file || !file.type.startsWith('image/')) return;
+    const url = URL.createObjectURL(file);
+    try {
+      const image = await toKitTexture(url);
+      setAi((a) => ({ ...a, image, note: undefined }));
+      setStatus(null);
+    } catch {
+      setStatus('Gambar gagal dibaca.');
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  };
+  useEffect(() => {
+    if (!isOpen || method !== 'ai') return;
+    const onPaste = (e: ClipboardEvent) => {
+      const item = [...(e.clipboardData?.items ?? [])].find((i) => i.type.startsWith('image/'));
+      if (!item) return; // text pasted into the prompt box stays as it is
+      e.preventDefault();
+      takeAiResult(item.getAsFile());
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, method]);
+
+  const runAi = async () => {
+    if (!front || !ai.model) return;
+    setAi((a) => ({ ...a, busy: true }));
+    setStatus(null);
+    try {
+      const image = await generateAiKit(ai.model, ai.prompt, front.image, back?.image ?? null);
+      setAi((a) => ({ ...a, busy: false, image }));
+    } catch (e) {
+      setAi((a) => ({ ...a, busy: false }));
+      setStatus((e as Error).message);
+    }
+  };
+
   // preview: the shirt pieces of the texture (front, back and sleeves)
-  const shown = method === 'kit' ? kitResult : result;
+  const shown = method === 'kit' ? kitResult : method === 'pattern' ? result : null;
   useEffect(() => {
     const c = previewRef.current;
     if (!c || !shown) return;
@@ -320,7 +398,9 @@ export const PhotoPatternModal: React.FC<PhotoPatternModalProps> = ({ isOpen, on
           </button>
         )}
       </div>
-      {shot ? (
+      {shot && method === 'ai' ? (
+        <img src={shot.image.src} alt="" className="w-full h-auto rounded-lg border border-slate-800" />
+      ) : shot ? (
         <>
           <ShotView
             shot={shot}
@@ -384,7 +464,7 @@ export const PhotoPatternModal: React.FC<PhotoPatternModalProps> = ({ isOpen, on
                   Eksperimental
                 </span>
               </h3>
-              <p className="text-[11px] text-slate-400">Pola badan baju diambil dari foto; logo dan tulisan dibuang. Hasilnya dijadikan layer warna yang bisa diedit.</p>
+              <p className="text-[11px] text-slate-400">Ubah foto jersey jadi kit: foto ditempel apa adanya, pola digambar ulang rapi, atau tekstur dibuat AI (Nano Banana).</p>
             </div>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
@@ -399,6 +479,7 @@ export const PhotoPatternModal: React.FC<PhotoPatternModalProps> = ({ isOpen, on
               [
                 ['kit', 'Gambar → kit', 'Foto ditempel ke baju apa adanya lewat titik-titik patokan: motif rumit, gradasi, dan logo ikut. Logo nanti bisa dipisah di Import PNG.'],
                 ['pattern', 'Pola rapi', 'Pola dikenali lalu digambar ulang rata (strip, polos); logo dan tulisan dibuang.'],
+                ['ai', 'AI (Nano Banana)', 'Foto dan promptmu dikirim ke Nano Banana (Gemini) memakai API key-mu; AI menggambar tekstur PES-nya. Hasilnya dipakai sebagai desain atau dipotong per warna di Import PNG.'],
               ] as const
             ).map(([k, label, tip]) => (
               <button
@@ -472,9 +553,113 @@ export const PhotoPatternModal: React.FC<PhotoPatternModalProps> = ({ isOpen, on
             <div
               className="rounded-lg border border-slate-800 overflow-hidden"
               style={{ backgroundImage: 'repeating-conic-gradient(#64748b 0% 25%, #475569 0% 50%)', backgroundSize: '16px 16px' }}
+              onDragOver={method === 'ai' ? (e) => e.preventDefault() : undefined}
+              onDrop={
+                method === 'ai'
+                  ? (e) => {
+                      e.preventDefault();
+                      takeAiResult(e.dataTransfer.files?.[0]);
+                    }
+                  : undefined
+              }
             >
-              {shown ? <canvas ref={previewRef} className="w-full h-auto block" /> : <div className="h-40" />}
+              {method === 'ai' && !ai.image && (
+                <div className="h-40 flex items-center justify-center p-4 text-center text-[11px] text-slate-200 bg-slate-900/70">
+                  Tempel (Ctrl+V) atau seret gambar hasil Gemini ke sini
+                </div>
+              )}
+              {method === 'ai' && ai.image ? (
+                <img src={ai.image} alt="" className="w-full h-auto block" />
+              ) : shown ? (
+                <canvas ref={previewRef} className="w-full h-auto block" />
+              ) : method === 'ai' ? null : (
+                <div className="h-40" />
+              )}
             </div>
+            {method === 'ai' && (
+              <div className="space-y-2 text-[11px] text-slate-400">
+                <div className="rounded-lg border border-emerald-600/40 bg-emerald-600/10 p-2.5 space-y-2">
+                  <div className="font-semibold text-emerald-200">Gratis lewat aplikasi Gemini (langgananmu)</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button type="button" onClick={openGemini} className="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 text-xs font-bold text-white">
+                      Buka di Gemini
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigator.clipboard.writeText(aiPrompt(ai.prompt)).then(() => setAi((a) => ({ ...a, note: 'Prompt tersalin.' })), () => setStatus('Prompt gagal disalin.'))}
+                      className="rounded-lg border border-slate-600 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
+                    >
+                      Salin prompt
+                    </button>
+                    <button type="button" onClick={downloadLayoutGuide} className="rounded-lg border border-slate-600 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800">
+                      Unduh panduan layout
+                    </button>
+                    <button type="button" onClick={() => aiFileInput.current?.click()} className="rounded-lg border border-slate-600 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800">
+                      Pilih file hasil
+                    </button>
+                    <input
+                      ref={aiFileInput}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        takeAiResult(e.target.files?.[0]);
+                        e.target.value = '';
+                      }}
+                    />
+                  </div>
+                  <p className="text-[10px] leading-snug text-emerald-100/80">
+                    {ai.note ?? 'Buka di Gemini menyalin prompt, menyimpan panduan layout, dan membuka Gemini di browser. Lampirkan foto jersey dan panduannya di sana, lalu tempel gambar hasilnya di kotak Hasil.'}
+                  </p>
+                </div>
+                <div className="font-semibold text-slate-300 pt-1">Otomatis lewat API (berbayar)</div>
+                <label className="flex items-center justify-between gap-2">
+                  <span>Model</span>
+                  <select
+                    value={ai.model ?? ''}
+                    onChange={(e) => setAi((a) => ({ ...a, model: e.target.value }))}
+                    disabled={!ai.models?.length}
+                    className="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-xs text-white outline-none focus:border-sky-500"
+                    data-no-i18n
+                  >
+                    {!ai.models && <option value="">…</option>}
+                    {ai.models?.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {`${m.name} (${m.id})`}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block space-y-1">
+                  <span className="flex items-center gap-1">
+                    Prompt tambahan
+                    <InfoTip text="Tulis apa yang kamu mau, dalam bahasa apa saja: warna kerah, sponsor dan letaknya, motif lengan, warna celana dan kaus kaki, atau bagian yang harus dibuang. Instruksi dasar (layout PES, cetakan rata, tanpa watermark) sudah dikirim otomatis." />
+                  </span>
+                  <textarea
+                    value={ai.prompt}
+                    onChange={(e) => setAi((a) => ({ ...a, prompt: e.target.value }))}
+                    rows={4}
+                    placeholder="Contoh: kerah V putih, sponsor BOSOWA di dada, lengan biru polos dengan garis kuning, celana putih, kaus kaki biru."
+                    className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-xs text-white outline-none focus:border-sky-500 resize-y"
+                  />
+                </label>
+                {ai.models && !ai.models.length && !getGeminiKey() && (
+                  <p className="text-[10px] text-slate-500">Isi API key di Edit → Pengaturan untuk cara otomatis.</p>
+                )}
+                <button
+                  type="button"
+                  onClick={runAi}
+                  disabled={!front || !ai.model || ai.busy}
+                  className="w-full flex items-center justify-center gap-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 disabled:opacity-50 px-3 py-2 text-xs font-bold text-white"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  {ai.busy ? 'Membuat… (biasanya 20 sampai 60 detik)' : ai.image ? 'Buat ulang' : 'Buat dengan Nano Banana'}
+                </button>
+                <p className="text-[10px] leading-snug text-slate-500">
+                  Foto dan prompt dikirim ke Google memakai API key-mu; tiap gambar ditagih Google ke akunmu. Hasil AI bisa meleset dari layout PES: cek di 3D sebelum dipakai.
+                </p>
+              </div>
+            )}
             {method === 'kit' && kitResult && (
               <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
                 <span>Warna utama:</span>
@@ -540,7 +725,30 @@ export const PhotoPatternModal: React.FC<PhotoPatternModalProps> = ({ isOpen, on
           <button onClick={onClose} className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800">
             Batal
           </button>
-          {method === 'kit' ? (
+          {method === 'ai' ? (
+            <>
+              <button
+                onClick={async () => {
+                  if (!ai.image) return;
+                  const blob = await (await fetch(ai.image)).blob();
+                  onDone(new File([blob], `${baseName}-ai.png`, { type: 'image/png' }));
+                }}
+                disabled={!ai.image}
+                className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-200 border border-slate-600 hover:bg-slate-800 disabled:opacity-50"
+                title="Buka hasilnya di Import PNG: dipisah per warna dan bagian, warna dasar jadi slot warna, logo dipisah."
+              >
+                Lanjut: jadikan layer warna
+              </button>
+              <button
+                onClick={() => ai.image && onUseAsDesign(ai.image, `${baseName} (AI)`)}
+                disabled={!ai.image}
+                className="px-5 py-2 rounded-lg text-xs font-bold text-white bg-sky-600 hover:bg-sky-500 disabled:opacity-50"
+                title="Pakai gambar AI apa adanya sebagai desain kit dan lihat di 3D."
+              >
+                Pakai sebagai desain
+              </button>
+            </>
+          ) : method === 'kit' ? (
             <>
               <button
                 onClick={() => {

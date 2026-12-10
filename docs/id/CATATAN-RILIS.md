@@ -4,6 +4,25 @@
 
 ## Belum dirilis
 
+- **Pengaturan: API key Nano Banana (Gemini API) milikmu sendiri.** *Edit → Pengaturan → Nano Banana (Gemini API)*
+  menerima API key dari Google AI Studio. *Tes & simpan kunci* mengeceknya ke Google dan menampilkan model gambar yang
+  bisa dipakai; kunci hanya disimpan setelah tesnya berhasil. Kunci tetap di PC ini, hanya dikirim ke Google, dan
+  tidak dicatat di log aktivitas. (Kunci ini dipakai cara AI di bawah.)
+- **Foto jersey → kit dengan AI (Nano Banana).** *Alat → Pola dari foto jersey* punya cara ketiga, *AI (Nano
+  Banana)*: pilih foto depan (belakang opsional), model (yang bisa dipakai kuncimu), tulis keinginanmu di *Prompt
+  tambahan* (kerah, sponsor, lengan, warna celana dan kaus kaki…), lalu tekan *Buat dengan Nano Banana*. Model menerima
+  foto, prompt, dan panduan layout bagian PES yang digambar aplikasi, lalu melukis tekstur kitnya. Pakai hasilnya
+  sebagai desain (langsung terlihat di 3D), atau *Lanjut: jadikan layer warna* untuk memisahkannya per warna dan
+  bagian di Import PNG. Google menagih tiap gambar ke kuncimu; hasil AI bisa meleset dari layout PES, jadi cek di 3D.
+  **Cara gratis lewat aplikasi Gemini** (langgananmu sendiri, tanpa API key): *Buka di Gemini* menyalin prompt,
+  menyimpan panduan layout ke Downloads, dan membuka Gemini di browser; lampirkan foto jersey dan panduannya di sana,
+  kirim, salin gambar hasilnya, lalu tekan Ctrl+V di dialog (atau seret ke dalamnya, atau *Pilih file hasil*).
+- **Perbaikan: menyimpan kit ke browser gagal, dan autosave hilang tanpa pemberitahuan.** Kit tersimpan dan autosave
+  disimpan di localStorage, yang hanya muat sekitar 5 MB: kit dengan beberapa logo atau desain import melewatinya,
+  jadi *Simpan ke browser* selalu gagal dan autosave diam-diam berhenti (pekerjaan hilang setelah aplikasi dibuka
+  ulang). Sekarang disimpan di IndexedDB, yang muat untuk kit besar; simpanan versi lama dipindahkan otomatis saat
+  pertama dibuka. Kalau penyimpanan tetap gagal, muncul peringatan. *Download .peskit* juga sekarang jalan untuk kit
+  besar (berupa file, bukan link data yang panjang).
 - **Pengaturan: geser layer di model 3D bisa dimatikan.** *Edit → Pengaturan → Preview 3D* punya *Geser layer
   langsung di model 3D* (nyala secara bawaan). Kalau dimatikan, menyeret di model selalu memutar kamera, juga di atas
   layer yang dipilih.

@@ -73,7 +73,7 @@ export const SaveProjectsModal: React.FC<SaveProjectsModalProps> = ({
   // Refresh saved projects on open or tab change
   useEffect(() => {
     if (isOpen) {
-      setSavedProjects(getLocalProjectsList());
+      getLocalProjectsList().then(setSavedProjects);
       setStatusMessage(null);
     }
   }, [isOpen, activeTab]);
@@ -105,11 +105,11 @@ export const SaveProjectsModal: React.FC<SaveProjectsModalProps> = ({
   };
 
   // Handle local save
-  const handleSaveLocally = () => {
+  const handleSaveLocally = async () => {
     const proj = buildCurrentProject();
-    const success = saveProjectLocally(proj);
+    const success = await saveProjectLocally(proj);
     if (success) {
-      setSavedProjects(getLocalProjectsList());
+      setSavedProjects(await getLocalProjectsList());
       setStatusMessage({ text: 'Kit berhasil disimpan ke browser!', type: 'success' });
     } else {
       setStatusMessage({ text: 'Gagal menyimpan kit ke browser.', type: 'error' });
@@ -124,8 +124,8 @@ export const SaveProjectsModal: React.FC<SaveProjectsModalProps> = ({
   };
 
   // Handle load saved project
-  const handleLoadSaved = (id: string) => {
-    const loaded = getLocalProjectById(id);
+  const handleLoadSaved = async (id: string) => {
+    const loaded = await getLocalProjectById(id);
     if (loaded) {
       onLoadProject(loaded);
       onClose();
@@ -135,10 +135,10 @@ export const SaveProjectsModal: React.FC<SaveProjectsModalProps> = ({
   };
 
   // Handle delete saved project
-  const handleDeleteSaved = (id: string) => {
+  const handleDeleteSaved = async (id: string) => {
     if (confirm('Yakin ingin menghapus kit ini dari penyimpanan browser?')) {
-      deleteProjectLocally(id);
-      setSavedProjects(getLocalProjectsList());
+      await deleteProjectLocally(id);
+      setSavedProjects(await getLocalProjectsList());
     }
   };
 
@@ -378,8 +378,8 @@ export const SaveProjectsModal: React.FC<SaveProjectsModalProps> = ({
                         </button>
 
                         <button
-                          onClick={() => {
-                            const full = getLocalProjectById(proj.id);
+                          onClick={async () => {
+                            const full = await getLocalProjectById(proj.id);
                             if (full) downloadPeskitFile(full);
                           }}
                           className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"

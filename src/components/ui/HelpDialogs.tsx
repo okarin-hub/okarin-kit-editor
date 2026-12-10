@@ -1,12 +1,12 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { X, ExternalLink, RefreshCw, BookOpen, Keyboard, Info, Heart, DownloadCloud, Settings, Download } from 'lucide-react';
+import { X, ExternalLink, RefreshCw, BookOpen, Keyboard, Info, Heart, DownloadCloud, Settings, Download, Eye, EyeOff } from 'lucide-react';
 import { APP_VERSION, PROJECT_URL, UpdateResult, checkForUpdate } from '@/lib/updateCheck';
 import { LANGUAGES, Lang } from '@/i18n/engine';
 import { useI18n } from '@/i18n/I18nProvider';
 import { InfoTip } from '@/components/ui/InfoTip';
-import { CanvasArea, get3DDrag, getCanvasArea, getCanvasRulers, getUpdateExperimental, set3DDrag, setCanvasArea, setCanvasRulers, setUpdateExperimental } from '@/utils/uiPrefs';
+import { CanvasArea, get3DDrag, getCanvasArea, getCanvasRulers, getGeminiKey, getUpdateExperimental, set3DDrag, setCanvasArea, setCanvasRulers, setGeminiKey, setUpdateExperimental } from '@/utils/uiPrefs';
 import { LayerEditorMode, useLayerEditorMode } from '@/hooks/useLayerEditorMode';
 
 export type HelpKind = 'docs' | 'shortcuts' | 'update' | 'credits' | 'about' | 'settings';
@@ -155,6 +155,84 @@ const CANVAS_AREA: { id: CanvasArea; label: string; hint: string }[] = [
   { id: 'wide', label: 'Diperluas', hint: 'Kanvas mengisi seluruh panel. Area di luar kit tampil redup, jadi objek yang keluar tepi tetap terlihat.' },
 ];
 
+/** The user's own Gemini API key for Nano Banana: typed, tested with Google (shows the image models it can use), removed. */
+const GeminiKeySection: React.FC = () => {
+  const [key, setKey] = useState('');
+  const [saved, setSaved] = useState('');
+  const [show, setShow] = useState(false);
+  const [test, setTest] = useState<{ busy?: boolean; ok?: boolean; text?: string; models?: { id: string; name: string }[] }>({});
+  useEffect(() => {
+    const k = getGeminiKey();
+    setKey(k);
+    setSaved(k);
+  }, []);
+  const runTest = async () => {
+    setTest({ busy: true });
+    try {
+      const res = await fetch('/api/gemini/models', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: key.trim() }) });
+      const data = await res.json();
+      if (!res.ok) return setTest({ ok: false, text: data.error || 'Tes gagal.' });
+      setGeminiKey(key.trim());
+      setSaved(key.trim());
+      setTest({ ok: true, models: data.models });
+    } catch {
+      setTest({ ok: false, text: 'Tes gagal.' });
+    }
+  };
+  return (
+    <section className="space-y-1.5 pt-2">
+      <h3 className="flex items-center gap-1 font-semibold text-slate-100">
+        Nano Banana (Gemini API)
+        <InfoTip text="API key milikmu sendiri dari Google AI Studio, untuk membuat gambar dengan Nano Banana. Kunci disimpan hanya di PC ini dan hanya dikirim ke Google. Pemakaian API ditagih Google ke akunmu." />
+      </h3>
+      <div className="flex items-center gap-1.5">
+        <input
+          type={show ? 'text' : 'password'}
+          data-no-log
+          value={key}
+          onChange={(e) => setKey(e.target.value)}
+          placeholder="API key"
+          autoComplete="off"
+          spellCheck={false}
+          aria-label="API key Gemini"
+          className="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded px-2 py-1.5 font-mono text-xs text-white outline-none focus:border-sky-500"
+        />
+        <button type="button" onClick={() => setShow((v) => !v)} className="p-1.5 rounded text-slate-400 hover:text-white hover:bg-slate-800" aria-label={show ? 'Sembunyikan kunci' : 'Tampilkan kunci'} title={show ? 'Sembunyikan kunci' : 'Tampilkan kunci'}>
+          {show ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+        </button>
+      </div>
+      <div className="flex items-center gap-1.5">
+        <button type="button" onClick={runTest} disabled={!key.trim() || test.busy} className="rounded-lg border border-sky-600 bg-sky-600/20 px-3 py-1.5 text-xs font-semibold text-sky-100 hover:bg-sky-600/30 disabled:opacity-40">
+          {test.busy ? 'Mengecek…' : 'Tes & simpan kunci'}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setGeminiKey('');
+            setKey('');
+            setSaved('');
+            setTest({});
+          }}
+          disabled={!saved && !key}
+          className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+        >
+          Hapus kunci
+        </button>
+        <span className="ml-auto text-[11px] text-slate-500">{saved ? 'Kunci tersimpan' : 'Belum ada kunci'}</span>
+      </div>
+      {test.ok === false && <p className="text-[11px] text-rose-300 leading-snug">{test.text}</p>}
+      {test.ok && (
+        <p className="text-[11px] text-emerald-300 leading-snug">
+          Kunci valid. Model gambar yang tersedia:{' '}
+          <span className="font-mono text-emerald-200" data-no-i18n>
+            {test.models?.length ? test.models.map((m) => m.id).join(', ') : '-'}
+          </span>
+        </p>
+      )}
+    </section>
+  );
+};
+
 const SettingsBody: React.FC = () => {
   const { lang, setLang } = useI18n();
   const [mode, setMode] = useLayerEditorMode();
@@ -241,6 +319,7 @@ const SettingsBody: React.FC = () => {
           </span>
         </label>
       </section>
+      <GeminiKeySection />
     </>
   );
 };

@@ -236,9 +236,19 @@ export default function Home() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [canvasDisplaySize, setCanvasDisplaySize] = useState<number>(600);
 
+  // Autosave starts once the saved work is restored (it is read from IndexedDB, asynchronously): before that the
+  // defaults on screen would overwrite it. storageError: a save failed, so the work is not kept across a restart.
+  const restored = useRef(false);
+  const [storageError, setStorageError] = useState(false);
+  const persist = useCallback((save: () => Promise<boolean>) => {
+    if (!restored.current) return;
+    save().then((ok) => setStorageError((was) => (ok ? was : true)));
+  }, []);
+
   // Initial load: restore autosaved progress, count saved kits, preload images
   useEffect(() => {
-    const autosaved = loadAutosaveState();
+    (async () => {
+    const autosaved = await loadAutosaveState();
     if (autosaved) {
       if (autosaved.partsConfig) setPartsConfig({ ...DEFAULT_PART_CONFIG, ...autosaved.partsConfig });
       if (autosaved.graphicItems) setGraphicItems(autosaved.graphicItems);
@@ -247,7 +257,7 @@ export default function Home() {
     }
     const savedFontset = loadFontsetSettings();
     if (savedFontset) setFontsetSettings(savedFontset);
-    const savedTpl = loadTemplateState();
+    const savedTpl = await loadTemplateState();
     if (savedTpl) {
       // Built-in templates are refreshed from the current definitions (zone positions get
       // improved over time); the user's zone colours / visibility are kept where ids still match.
@@ -272,30 +282,22 @@ export default function Home() {
         },
       });
     }
-    const savedMask = loadPatternMaskState();
-    if (savedMask) {
-      preloadImage(savedMask).then(() => setPatternMask(savedMask));
-    }
-    const savedBase = loadBaseTextureState();
-    if (savedBase) {
-      preloadImage(savedBase.src).then(() => setBaseTexture(savedBase));
-    }
-    setSavedCount(getLocalProjectsList().length);
-
+    const savedMask = await loadPatternMaskState();
+    const savedBase = await loadBaseTextureState();
+    await Promise.allSettled([
+      savedMask ? preloadImage(savedMask).then(() => setPatternMask(savedMask)) : null,
+      savedBase ? preloadImage(savedBase.src).then(() => setBaseTexture(savedBase)) : null,
+    ]);
+    setSavedCount((await getLocalProjectsList()).length);
+    restored.current = true;
+    })();
   }, []);
 
   // Autosave periodically
   useEffect(() => {
-    const timer = setTimeout(() => {
-      saveAutosaveState({
-        partsConfig,
-        graphicItems,
-        markings,
-        fabricConfig,
-      });
-    }, 1200);
+    const timer = setTimeout(() => persist(() => saveAutosaveState({ partsConfig, graphicItems, markings, fabricConfig })), 1200);
     return () => clearTimeout(timer);
-  }, [partsConfig, graphicItems, markings, fabricConfig]);
+  }, [partsConfig, graphicItems, markings, fabricConfig, persist]);
 
   useEffect(() => {
     const timer = setTimeout(() => saveFontsetSettings(fontsetSettings), 800);
@@ -304,19 +306,19 @@ export default function Home() {
 
   // Persist the imported design separately (it can be large)
   useEffect(() => {
-    const timer = setTimeout(() => saveBaseTextureState(baseTexture), 800);
+    const timer = setTimeout(() => persist(() => saveBaseTextureState(baseTexture)), 800);
     return () => clearTimeout(timer);
-  }, [baseTexture]);
+  }, [baseTexture, persist]);
 
   useEffect(() => {
-    const timer = setTimeout(() => savePatternMaskState(patternMask), 800);
+    const timer = setTimeout(() => persist(() => savePatternMaskState(patternMask)), 800);
     return () => clearTimeout(timer);
-  }, [patternMask]);
+  }, [patternMask, persist]);
 
   useEffect(() => {
-    const timer = setTimeout(() => saveTemplateState(tplBundle), 600);
+    const timer = setTimeout(() => persist(() => saveTemplateState(tplBundle)), 600);
     return () => clearTimeout(timer);
-  }, [tplBundle]);
+  }, [tplBundle, persist]);
 
   // Patterns used to live in each part's own settings (presets, older autosaves and projects still do):
   // move them into pattern layers as soon as they show up.
@@ -1463,7 +1465,7 @@ export default function Home() {
       panY: 0,
     }));
     setSelectedGraphicId(null);
-    setSavedCount(getLocalProjectsList().length);
+    getLocalProjectsList().then((l) => setSavedCount(l.length));
   }, []);
 
   // Kit texture as DDS, optionally wrapped as FTEX (shared by Export and the kitserver folder)
@@ -2087,12 +2089,23 @@ export default function Home() {
         onRemove={handleRemoveBaseTexture}
       />
 
+      {storageError && (
+        <div role="alert" className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] flex items-start gap-3 max-w-lg rounded-lg border border-amber-500/60 bg-amber-950/95 px-4 py-3 text-xs text-amber-100 shadow-xl">
+          <span className="leading-relaxed">
+            Autosave gagal: penyimpanan aplikasi penuh atau diblokir, jadi pekerjaan ini tidak tersimpan saat aplikasi ditutup. Simpan lewat File, Buka / simpan proyek, Download .peskit.
+          </span>
+          <button type="button" onClick={() => setStorageError(false)} className="shrink-0 font-semibold text-amber-200 hover:text-white">
+            Tutup
+          </button>
+        </div>
+      )}
+
       {/* Save & Projects Modal */}
       <SaveProjectsModal
         isOpen={isProjectsModalOpen}
         onClose={() => {
           setIsProjectsModalOpen(false);
-          setSavedCount(getLocalProjectsList().length);
+          getLocalProjectsList().then((l) => setSavedCount(l.length));
         }}
         currentPartsConfig={partsConfig}
         currentGraphicItems={graphicItems}

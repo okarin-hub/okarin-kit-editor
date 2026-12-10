@@ -53,7 +53,8 @@ function useDomTranslation(lang: Lang) {
 
     const applyAttr = (el: Element, name: string) => {
       const cur = el.getAttribute(name);
-      if (cur === null || skip(el)) return;
+      // a text box's own placeholder / title is interface text (only what is typed in it stays as it is)
+      if (cur === null || skip(el.tagName === 'TEXTAREA' ? el.parentElement : el)) return;
       let map = attrState.get(el);
       if (!map) {
         map = new Map();
@@ -73,7 +74,10 @@ function useDomTranslation(lang: Lang) {
       }
       if (root.nodeType !== Node.ELEMENT_NODE) return;
       const el = root as Element;
-      if (SKIP_TAGS.has(el.tagName)) return;
+      if (SKIP_TAGS.has(el.tagName)) {
+        if (el.tagName === 'TEXTAREA') ATTRIBUTES.forEach((a) => applyAttr(el, a));
+        return;
+      }
       ATTRIBUTES.forEach((a) => applyAttr(el, a));
       el.querySelectorAll(ATTRIBUTES.map((a) => `[${a}]`).join(',')).forEach((child) =>
         ATTRIBUTES.forEach((a) => applyAttr(child, a))

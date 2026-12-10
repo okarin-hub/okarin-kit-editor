@@ -4,6 +4,25 @@
 
 ## Unreleased
 
+- **Settings: your own Nano Banana (Gemini API) key.** *Edit → Settings → Nano Banana (Gemini API)* takes an API key
+  from Google AI Studio. *Test & save key* checks it with Google and lists the image models it can use; the key is kept
+  only after a test passes. It stays on this PC, is sent to Google only, and is left out of the activity log. (The key
+  is used by the AI way below.)
+- **Jersey photo → kit with AI (Nano Banana).** *Tools → Pattern from a jersey photo* has a third way, *AI (Nano
+  Banana)*: pick the front photo (the back is optional), a model (the ones your key can use), add your own wishes in
+  *Extra prompt* (collar, sponsors, sleeves, shorts and sock colours…) and press *Make with Nano Banana*. The model
+  gets the photos, the prompt and a layout guide of the PES pieces drawn by the app, and paints the kit texture. Use
+  the result as the design (see it in 3D at once), or *Next: make colour layers* to split it by colour and part in
+  Import PNG. Google bills each image to your key; an AI result can drift from the PES layout, so check it in 3D.
+  **Free way through the Gemini app** (your own subscription, no API key needed): *Open in Gemini* copies the prompt,
+  saves the layout guide to Downloads and opens Gemini in your browser; attach the jersey photo and the guide there,
+  send, copy the picture it makes and press Ctrl+V in the dialog (or drag it in, or *Pick the result file*).
+- **Fix: saving a kit to the browser failed, and the autosave was lost without a word.** Saved kits and the autosave
+  were kept in localStorage, which holds only about 5 MB: a kit with a few logos or an imported design passed it, so
+  *Save to browser* failed every time and the autosave quietly stopped (the work was gone after a restart). They are
+  now kept in IndexedDB, which has room for large kits; what older versions saved is moved over by itself on the
+  first start. If storage still fails, a warning says so. *Download .peskit* also works for large kits now (a file
+  instead of a long data link).
 - **Setting: drag layers on the 3D model on / off.** *Edit → Settings → 3D preview* has *Drag layers directly on the
   3D model* (on by default). Turn it off and a drag on the model always turns the camera, also over the selected
   layer.

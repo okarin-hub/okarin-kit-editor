@@ -144,6 +144,29 @@ export function getCanvasRulers(): boolean {
   }
 }
 
+/**
+ * The user's own Gemini API key (Nano Banana), kept on this PC only, in the app storage as plain text: it is sent to
+ * Google only (through the app's local server), never to anyone else. Its input is left out of the activity log.
+ */
+const GEMINI_KEY = 'kit-gemini-api-key';
+export function getGeminiKey(): string {
+  try {
+    return localStorage.getItem(GEMINI_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function setGeminiKey(key: string): void {
+  try {
+    if (key) localStorage.setItem(GEMINI_KEY, key);
+    else localStorage.removeItem(GEMINI_KEY);
+  } catch {
+    /* ignore */
+  }
+  window.dispatchEvent(new Event(EVENT));
+}
+
 /** Dragging the selected layer directly on the 3D model (default on). */
 const DRAG3D_KEY = 'kit-3d-drag';
 export function get3DDrag(): boolean {

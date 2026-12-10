@@ -263,13 +263,16 @@ vector shape: the whole shape (*silhouette*) or only its dark parts (*detail*, w
 
 ## 10. Projects, autosave, languages, updates
 
-- Your work is autosaved in the browser / app storage. *File → Open / save project…* (`Ctrl+S`) keeps named projects,
-  downloads a `.peskit` file or loads one.
+- Your work is autosaved in the browser / app storage (IndexedDB, with room for kits with many logos and an imported
+  design). *File → Open / save project…* (`Ctrl+S`) keeps named projects, downloads a `.peskit` file or loads one. If
+  the storage is full or blocked, a warning shows at the bottom: then keep your work with *Download .peskit*.
 - *Edit → Settings…* (`Ctrl+,`): the language (English, Bahasa Indonesia, Português, Español) and where a layer's settings
   open: *under the row* in the list, or in a *side panel* left of the layer list (closed with ✕ or `Esc`). Drag the side panel's left edge, bottom edge or
   bottom-left corner to resize it; the size is remembered, a double click on the edge brings back the default size.
   *2D canvas area*: *Kit square*, or *Extended* (the canvas fills the panel; outside the kit is dimmed). *Show rulers*
-  adds rulers in texture px.
+  adds rulers in texture px. *3D preview*: *Drag layers directly on the 3D model* (off: a drag on the model always
+  turns the camera). *Nano Banana (Gemini API)*: your own API key from Google AI Studio (tested with *Test & save key*,
+  kept on this PC only, sent to Google only; Google bills the use to your account).
 - The bar at the bottom shows the app version, and *New version available* when the start-up check finds one.
 - *Edit → Undo / Redo* (`Ctrl+Z`, `Ctrl+Y`).
 - *Help → Check for updates* compares your version with the releases on GitHub. In the Windows app, *Download and

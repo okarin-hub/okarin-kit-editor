@@ -95,6 +95,8 @@ export function startActivityLog() {
       let value: string;
       if (el instanceof HTMLSelectElement) value = clean(el.selectedOptions[0]?.text ?? el.value);
       else if (el.type === 'checkbox' || el.type === 'radio') value = el.checked ? 'ya' : 'tidak';
+      // secrets (the API key) never reach the log
+      else if (el.type === 'password' || el.closest('[data-no-log]')) value = '(disembunyikan)';
       else if (el.type === 'file') value = Array.from(el.files ?? []).map((f) => `${f.name} (${Math.round(f.size / 1024)} KB)`).join(', ') || '-';
       else value = clean(el.value, 80);
       logActivity('ubah', `${describe(el)} = ${value}`);

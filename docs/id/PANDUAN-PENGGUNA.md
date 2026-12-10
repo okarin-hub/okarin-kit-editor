@@ -263,13 +263,17 @@ vektor yang tajam: seluruh bentuknya (*siluet*) atau hanya bagian gelapnya (*det
 
 ## 10. Proyek, autosave, bahasa, pembaruan
 
-- Pekerjaanmu disimpan otomatis di penyimpanan browser / aplikasi. *File → Buka / simpan proyek…* (`Ctrl+S`) menyimpan
-  proyek bernama, mengunduh file `.peskit`, atau memuatnya.
+- Pekerjaanmu disimpan otomatis di penyimpanan browser / aplikasi (IndexedDB, cukup untuk kit dengan banyak logo dan
+  desain import). *File → Buka / simpan proyek…* (`Ctrl+S`) menyimpan proyek bernama, mengunduh file `.peskit`, atau
+  memuatnya. Kalau penyimpanan penuh atau diblokir, muncul peringatan di bawah: simpan pekerjaanmu lewat *Download
+  .peskit*.
 - *Edit → Pengaturan…* (`Ctrl+,`): bahasa (English, Bahasa Indonesia, Português, Español) dan tempat pengaturan layer
   terbuka: *di bawah baris* dalam daftar, atau di *panel samping* di kiri daftar layer (ditutup dengan ✕ atau `Esc`). Seret tepi kiri, tepi bawah, atau sudut
   kiri-bawah panel samping untuk mengubah ukurannya; ukurannya diingat, klik dua kali di tepinya untuk ukuran awal.
   *Area kanvas 2D*: *Kotak kit*, atau *Diperluas* (kanvas mengisi panel; area di luar kit redup). *Tampilkan penggaris*
-  menambah penggaris dalam px tekstur.
+  menambah penggaris dalam px tekstur. *Preview 3D*: *Geser layer langsung di model 3D* (mati: menyeret di model selalu
+  memutar kamera). *Nano Banana (Gemini API)*: API key milikmu sendiri dari Google AI Studio (dites dengan *Tes & simpan
+  kunci*, hanya disimpan di PC ini, hanya dikirim ke Google; pemakaiannya ditagih Google ke akunmu).
 - Bar di bawah menampilkan versi aplikasi, dan *Versi baru tersedia* kalau pengecekan saat dibuka menemukan rilis baru.
 - *Edit → Undo / Redo* (`Ctrl+Z`, `Ctrl+Y`).
 - *Bantuan → Cek pembaruan* membandingkan versimu dengan rilis di GitHub. Di aplikasi Windows, *Unduh dan pasang*
